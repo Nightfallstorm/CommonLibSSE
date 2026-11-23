@@ -2,13 +2,10 @@
 
 namespace RE::BSScript
 {
-	// Instruction reader, reads a stream of bits for an instruction stream
+	// Instruction reader, reads a stream of bits like a file. Appears to be little endian, but unconfirmed
+	// TODO: Could be worth a unit test that this all works. Already confirmed through CodeTasklet, but worth solidifying the behavior
 	struct BSBitReader
 	{
-		explicit BSBitReader(const void* instructionDataStart, const std::uint32_t currentOffset)
-		{
-			seek(instructionDataStart, currentOffset);
-		}
 		/**
 		 * Acquire the current position, represented as a relative offset from the start of the instruction stream
 		 * @param instructionDataStart The start of the instruction stream
@@ -29,12 +26,13 @@ namespace RE::BSScript
 		 * @example readRawBits(10) returns a 10-bit value inside the 64-bit integer, equal to the 10-bit contents read
 		 * @param count Amount of bits to read (MUST be less than 64)
 		 * @return unsigned 64-bit integer containing the bits read
+
 		 */
-		std::uint64_t readRawBits(std::size_t count);
+		std::uint64_t readRawBits(size_t count);
 
 	private:
-		std::uint64_t const* word{ nullptr };  // 00 - Current 64-bit value the reader is positioned on
-		std::uint64_t        bitOffset{ 0 };   // 08 - Offset within the 64-bit value - Should always be 0-63 (likely uint8_t type)
+		std::uint64_t const* word{ nullptr }; // 00 - Current 64-bit value the reader is positioned on
+		std::uint64_t bitOffset{ 0 };         // 08 - Offset within the 64-bit value - Should always be 0-63 (likely uint8_t type)
 	};
 
 	static_assert(sizeof(BSBitReader) == 0x10);

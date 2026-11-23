@@ -26,6 +26,7 @@ namespace RE
 
 	BSResourceNiBinaryStream::~BSResourceNiBinaryStream()
 	{
+		// TODO: Double frees the `BSTSmartPointer` (trampoline Skyrim logic + automatic C++ cleanup)
 		dtor();
 		stl::memzero(std::addressof(stream));  // dtor() already released it
 	}

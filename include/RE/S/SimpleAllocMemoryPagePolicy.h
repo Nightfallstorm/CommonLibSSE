@@ -28,7 +28,7 @@ namespace RE
 			const bool          ignoreMemoryLimit{ 0 };    // 14 - Set each update by overstress status
 			BSSpinLock          dataLock;                  // 18
 			std::uint32_t       currentMemorySize;         // 20
-			std::uint32_t       maxAdditionalAllocations;  // 20
+			std::uint32_t       maxAdditionalAllocations;  // 24
 		};
 		static_assert(sizeof(SimpleAllocMemoryPagePolicy) == 0x28);
 	}

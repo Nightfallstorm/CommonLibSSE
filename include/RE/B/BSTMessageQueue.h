@@ -1,22 +1,26 @@
 #pragma once
 
-#include "RE/B/BSTFreeList.h"
-
 namespace RE
 {
+	template <class T>
+	class BSTFreeList;
+
+	template <class T>
+	struct BSTFreeListElem;
+
 	class ScrapHeap;
 
 	template <class T>
 	class BSTMessageQueue
 	{
 	public:
-		virtual ~BSTMessageQueue() = default;  // 00
+		virtual ~BSTMessageQueue() = default; // 00
 
 		// add
-		virtual bool Push(T* a_obj) = 0;     // 01 - Wait for lock, then push
-		virtual bool TryPush(T* a_obj) = 0;  // 02 - Try for lock, return false if taken, else push
-		virtual bool Pop(T* a_obj) = 0;      // 03 - Wait for lock, then remove
-		virtual bool TryPop(T* a_obj) = 0;   // 04 - Try for lock, return false if taken, else remove
+		virtual bool Push(T* a_obj) = 0;    // 01 - Wait for lock, then push
+		virtual bool TryPush(T* a_obj) = 0; // 02 - Try for lock, return false if taken, else push
+		virtual bool Pop(T* a_obj) = 0;     // 03 - Wait for lock, then remove
+		virtual bool TryPop(T* a_obj) = 0;  // 04 - Try for lock, return false if taken, else remove
 	};
 
 	static_assert(sizeof(BSTMessageQueue<void*>) == 0x8);
@@ -25,13 +29,12 @@ namespace RE
 	class BSTCommonMessageQueue : public BSTMessageQueue<T>
 	{
 	public:
-		~BSTCommonMessageQueue() override = default;  // 00
+		~BSTCommonMessageQueue() override = default; // 00
 
 		class LockGuard
 		{
 		public:
-			explicit LockGuard(const BSTCommonMessageQueue& a_queue) :
-				lock(a_queue.lock)
+			explicit LockGuard(const BSTCommonMessageQueue& a_queue) : lock(a_queue.lock)
 			{
 				for (std::uint32_t expected = 0; !lock.compare_exchange_weak(expected, 1); expected = 0) {
 					_mm_pause();
@@ -39,44 +42,46 @@ namespace RE
 			}
 			~LockGuard() { lock.store(0); }
 
-			LockGuard(const LockGuard&) = delete;
+			LockGuard(const LockGuard&)            = delete;
 			LockGuard& operator=(const LockGuard&) = delete;
 
 		private:
 			std::atomic<std::uint32_t>& lock;
 		};
 
+		// Locks for its lifetime and exposes the locked range of a concrete queue (its Range()).
 		template <class Queue>
 		class LockedView
 		{
 			using range_type = decltype(std::declval<Queue&>().Range(std::declval<const LockGuard&>()));
 
 		public:
-			explicit LockedView(Queue& a_queue) :
-				guard(a_queue), range(a_queue.Range(guard)) {}
+			explicit LockedView(Queue& a_queue) : guard(a_queue), range(a_queue.Range(guard)) {}
 
+			// Lvalue-only: q.Locked().begin() does not compile, so no iterator can outlive the lock.
 			[[nodiscard]] auto begin(this LockedView& a_self) { return a_self.range.begin(); }
 			[[nodiscard]] auto end(this LockedView& a_self) { return a_self.range.end(); }
 
 		private:
-			LockGuard  guard;
+			LockGuard  guard;   // declared first: the lock is taken before the range is built
 			range_type range;
 		};
 
 		template <class Self>
-		[[nodiscard]] auto Locked(this Self& a_self)
+		[[nodiscard]] auto Locked(this Self& a_self)   // Self is the most-derived queue type, const-qualified for const queues
 		{
 			return LockedView<Self>(a_self);
 		}
 
 		// override (BSTMessageQueue<T>)
-		bool Push(T* a_obj) override
+		// override (BSTMessageQueue<T>)
+		bool Push(T* a_obj) override // 01 - sub_141274130
 		{
 			const LockGuard guard(*this);
 			return PushInternal(a_obj);
 		}
 
-		bool TryPush(T* a_obj) override
+		bool TryPush(T* a_obj) override // 02 - sub_141277330
 		{
 			std::uint32_t expected = 0;
 			if (!lock.compare_exchange_strong(expected, 1)) {
@@ -86,13 +91,13 @@ namespace RE
 			return PushInternal(a_obj);
 		}
 
-		bool Pop(T* a_obj) override
+		bool Pop(T* a_obj) override // 03 - sub_141273E50
 		{
 			const LockGuard guard(*this);
 			return PopInternal(a_obj);
 		}
 
-		bool TryPop(T* a_obj) override
+		bool TryPop(T* a_obj) override // 04 - sub_141277270
 		{
 			std::uint32_t expected = 0;
 			if (!lock.compare_exchange_strong(expected, 1)) {
@@ -104,12 +109,12 @@ namespace RE
 
 	protected:
 		// add
-		virtual bool PushInternal([[maybe_unused]] T* a_obj) { return false; };  // 05
-		virtual bool PopInternal([[maybe_unused]] T* a_obj) { return false; };   // 06
+		virtual bool PushInternal([[maybe_unused]] T* a_obj) { return false; }; // 05 - { return false; }
+		virtual bool PopInternal([[maybe_unused]] T* a_obj) { return false; };  // 06 - { return false; }
 
 	public:
-		mutable std::atomic<std::uint32_t> lock{ 0 };  // 08
-		std::uint32_t                      pad0C{};    // 0C
+		mutable std::atomic<std::uint32_t> lock{ 0 }; // 08
+		std::uint32_t                      pad0C{};   // 0C
 	};
 
 	static_assert(sizeof(BSTCommonMessageQueue<void*>) == 0x10);
@@ -119,9 +124,9 @@ namespace RE
 	{
 	public:
 		// members
-		ScrapHeap*    unk10;  // 10
-		std::uint64_t unk18;  // 18
-		std::uint64_t unk20;  // 20
+		ScrapHeap*    unk10; // 10
+		std::uint64_t unk18; // 18
+		std::uint64_t unk20; // 20
 	};
 
 	static_assert(sizeof(BSTCommonScrapHeapMessageQueue<void*>) == 0x28);
@@ -133,13 +138,13 @@ namespace RE
 		explicit BSTCommonLLMessageQueue(BSTFreeList<T>* a_backingList) :
 			freeList(a_backingList) {}
 
-		~BSTCommonLLMessageQueue() override
+		~BSTCommonLLMessageQueue() override // 00 - sub_14126f030
 		{
 			T scratch{};
 			while (this->Pop(&scratch)) {}
 		}
 
-		using LockGuard = BSTCommonMessageQueue<T>::LockGuard;
+		using LockGuard = typename BSTCommonMessageQueue<T>::LockGuard;
 
 		template <bool Const>
 		class basic_iterator
@@ -148,28 +153,18 @@ namespace RE
 
 		public:
 			using iterator_category = std::forward_iterator_tag;
-			using value_type = T;
-			using difference_type = std::ptrdiff_t;
-			using pointer = std::conditional_t<Const, const T*, T*>;
-			using reference = std::conditional_t<Const, const T&, T&>;
+			using value_type        = T;
+			using difference_type   = std::ptrdiff_t;
+			using pointer           = std::conditional_t<Const, const T*, T*>;
+			using reference         = std::conditional_t<Const, const T&, T&>;
 
 			basic_iterator() = default;
-			explicit basic_iterator(node_type* a_node) :
-				node(a_node) {}
+			explicit basic_iterator(node_type* a_node) : node(a_node) {}
 
 			reference       operator*() const { return *reinterpret_cast<pointer>(node->elem); }
 			pointer         operator->() const { return reinterpret_cast<pointer>(node->elem); }
-			basic_iterator& operator++()
-			{
-				node = node->next;
-				return *this;
-			}
-			basic_iterator operator++(int)
-			{
-				auto previous = *this;
-				node = node->next;
-				return previous;
-			}
+			basic_iterator& operator++() { node = node->next; return *this; }
+			basic_iterator  operator++(int) { auto previous = *this; node = node->next; return previous; }
 			friend bool operator==(const basic_iterator&, const basic_iterator&) = default;
 
 		private:
@@ -188,6 +183,9 @@ namespace RE
 		// override (BSTCommonMessageQueue<T>)
 		bool PushInternal(T* a_obj) override
 		{
+			if (!freeList) {
+				return false;
+			}
 			BSTFreeListElem<T>* node = nullptr;
 			if (!freeList || !freeList->Allocate(node, *a_obj)) {
 				return false;
@@ -199,24 +197,24 @@ namespace RE
 			node->next = nullptr;
 			tail = &node->next;
 			return true;
-		}
+		}; // 05
 
-		bool PopInternal(T* a_out) override
+		bool PopInternal(T* a_out) override // 06 - sub_141272FD0
 		{
 			BSTFreeListElem<T>* node = head;
 			if (!node) {
 				return false;
 			}
-			*a_out = *reinterpret_cast<T*>(node->elem);
+			*a_out = *reinterpret_cast<T*>(node->elem); // copy-assign; a_out must be a live T
 			head = node->next;
-			freeList->Free(node);
+			freeList->Free(node); // sub_141272D00: destroy the element, return the node
 			return true;
 		}
 
 	private:
-		BSTFreeList<T>*      freeList;         // 10
-		BSTFreeListElem<T>*  head{ nullptr };  // 18
-		BSTFreeListElem<T>** tail{ &head };    // 20
+		BSTFreeList<T>*      freeList;        // 10
+		BSTFreeListElem<T>*  head{ nullptr }; // 18
+		BSTFreeListElem<T>** tail{ &head };   // 20
 	};
 
 	static_assert(sizeof(BSTCommonLLMessageQueue<void*>) == 0x28);
@@ -224,35 +222,30 @@ namespace RE
 	template <class T, std::size_t SIZE>
 	class BSTCommonStaticMessageQueue : public BSTCommonMessageQueue<T>
 	{
-		static_assert(SIZE > 0 && SIZE <= (std::numeric_limits<std::uint32_t>::max)());
-
+		static_assert(SIZE > 0 && SIZE <= std::numeric_limits<std::uint32_t>::max());
 	public:
 		BSTCommonStaticMessageQueue() = default;
-		// Note: The real destructor does not drain: entries still queued are never destroyed, their references leak.
-		~BSTCommonStaticMessageQueue() override
-		{
-			T scratch{};
-			while (this->Pop(&scratch)) {}
-		}
+		// The real destructor (sub_141270DA0) does not drain: entries still queued are never destroyed, their references leak.
+		virtual ~BSTCommonStaticMessageQueue() = default; // 00
 
-		using LockGuard = BSTCommonMessageQueue<T>::LockGuard;
+		using LockGuard = typename BSTCommonMessageQueue<T>::LockGuard;
 
 		template <class Self>
 		[[nodiscard]] auto Range(this Self& a_self, const LockGuard&)
 		{
 			return std::views::iota(std::uint32_t{ 0 }, std::uint32_t{ a_self.numEntries }) |
-			       std::views::transform([&a_self](std::uint32_t a_offset) -> auto& {
+				   std::views::transform([&a_self](std::uint32_t a_offset) -> auto& {
 					   return a_self.Entries()[(a_self.popIdx + a_offset) % SIZE];
 				   });
 		}
 
-		[[nodiscard]] std::uint32_t size() const
+		std::uint32_t size() const
 		{
 			return numEntries;
 		}
 
 	protected:
-		bool PushInternal(T* a_obj) override
+		bool PushInternal(T* a_obj) override                // 05 - sub_1412731E0
 		{
 			if (numEntries >= SIZE) {
 				return false;
@@ -263,13 +256,13 @@ namespace RE
 			return true;
 		}
 
-		bool PopInternal(T* a_out) override
+		bool PopInternal(T* a_out) override                 // 06 - sub_141273050
 		{
 			if (numEntries == 0) {
 				return false;
 			}
 			T* slot = Entries() + popIdx;
-			*a_out = *slot;  // a_out must be a live T
+			*a_out = *slot;                                 // a_out must be a live T
 			std::destroy_at(slot);
 			popIdx = (popIdx + 1) % SIZE;
 			--numEntries;
@@ -285,9 +278,9 @@ namespace RE
 
 		T* Entries() noexcept { return reinterpret_cast<T*>(queueBuffer); }
 
-		char          queueBuffer[sizeof(T) * SIZE]{};  // 10
-		std::uint32_t numEntries{};                     // ??
-		std::uint32_t pushIdx{};                        // ??
-		std::uint32_t popIdx{};                         // ??
+		char queueBuffer[sizeof(T) * SIZE]{}; // 10
+		std::uint32_t numEntries {};                    // ??
+		std::uint32_t pushIdx {};                       // ??
+		std::uint32_t popIdx {};                        // ??
 	};
 }

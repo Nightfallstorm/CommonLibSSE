@@ -2,6 +2,7 @@
 
 namespace RE
 {
+	// TODO: Mimic BSTSmartPointer, but with mask flag
 	// 0x8
 	template <class T, std::uintptr_t MASK = 1>
 	class BSTPointerAndFlags
@@ -12,7 +13,7 @@ namespace RE
 
 		constexpr BSTPointerAndFlags() noexcept = default;
 
-		BSTPointerAndFlags(const BSTPointerAndFlags& a_rhs) noexcept
+		BSTPointerAndFlags(const BSTPointerAndFlags& a_rhs)
 		{
 			_storage.ptr = value_type(a_rhs.get());
 			_storage.address |= (a_rhs._storage.address & FLAG_MASK);
@@ -33,7 +34,7 @@ namespace RE
 			_storage.address = 0;
 		}
 
-		BSTPointerAndFlags& operator=(const BSTPointerAndFlags& a_rhs) noexcept
+		BSTPointerAndFlags& operator=(const BSTPointerAndFlags& a_rhs)
 		{
 			if (this != std::addressof(a_rhs)) {
 				clear_flags();
@@ -47,9 +48,9 @@ namespace RE
 		{
 			if (this != std::addressof(a_rhs)) {
 				clear_flags();
-				_storage.ptr.~value_type();
-				_storage.address = a_rhs._storage.address;
-				a_rhs._storage.address = 0;
+				_storage.ptr.reset();                         // release our old reference, null it
+				_storage.address = a_rhs._storage.address;    // adopt pointer + flag bits as-is
+				a_rhs._storage.address = 0;                   // source gives up ownership, no Release
 			}
 			return *this;
 		}

@@ -4,8 +4,10 @@
 
 namespace RE
 {
+	class BSStorage;
 	namespace BSScript
 	{
+		class IVMSaveLoadInterface;
 		class Stack;
 
 		namespace Internal

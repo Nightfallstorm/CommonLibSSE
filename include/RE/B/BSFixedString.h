@@ -174,7 +174,7 @@ namespace RE
 				return false;
 			}
 
-			[[nodiscard]] inline const_pointer underlying() const noexcept { return _data; }
+			[[nodiscard]] inline const_pointer raw() const noexcept { return _data; }
 
 		private:
 			[[nodiscard]] static inline int strncmp(const char* a_lhs, const char* a_rhs, std::size_t a_length)
@@ -245,10 +245,12 @@ namespace RE
 	template <class CharT>
 	struct BSCRC32_<detail::BSFixedString<CharT>>
 	{
-	public:
+		// TODO: This was caught during reversing of SaveGame logic. WritableStringTable saves `null` string and `empty` string as completely different hashes for the hash bucket,
+		// TODO: so the hashing here MUST account for that distinction. Equality check doesn't have to, but that's more the game treating them the same *outside* of hashing specifically
+		// TODO: Unit test this distinction?
 		[[nodiscard]] inline std::uint32_t operator()(const detail::BSFixedString<CharT>& a_key) const noexcept
 		{
-			return BSCRC32_<const void*>()(a_key.data());
+			return BSCRC32_<const void*>()(a_key.raw());  // the game hashes the raw pointer, null included
 		}
 	};
 }

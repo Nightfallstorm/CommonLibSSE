@@ -1,5 +1,6 @@
 #include "RE/I/IFunction.h"
 
+#include "RE/U/UnlinkedTypes.h"
 #include "RE/O/ObjectTypeInfo.h"
 
 namespace RE
@@ -13,8 +14,8 @@ namespace RE
 		bool IFunction::SignaturesMatch(const BSTSmartPointer<IFunction>& a_rhs) const
 		{
 			if (GetReturnType() != a_rhs->GetReturnType() ||
-				GetIsStatic() != a_rhs->GetIsStatic() ||
-				GetParamCount() != a_rhs->GetParamCount()) {
+			GetIsStatic() != a_rhs->GetIsStatic() ||
+			GetParamCount() != a_rhs->GetParamCount()) {
 				return false;
 			}
 

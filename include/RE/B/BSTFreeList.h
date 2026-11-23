@@ -5,8 +5,8 @@ namespace RE
 	template <class T>
 	struct BSTFreeListElem
 	{
-		char                elem[sizeof(T)];  // 00
-		BSTFreeListElem<T>* next;             // ??
+		char                elem[sizeof(T)]; // 00
+		BSTFreeListElem<T>* next;            // ??
 	};
 
 	// size == sizeof(T) + 0x8
@@ -15,9 +15,9 @@ namespace RE
 	class BSTFreeList
 	{
 	public:
-		virtual ~BSTFreeList() = default;  // 00
+		virtual ~BSTFreeList() = default; // 00
 
-		bool Allocate(BSTFreeListElem<T>*& a_out, const T& a_value)
+		bool Allocate(BSTFreeListElem<T>*& a_out, const T& a_value) // sub_14126A4F0
 		{
 			for (std::uint32_t expected = 0; !lock.compare_exchange_weak(expected, 1); expected = 0) {
 				_mm_pause();
@@ -32,13 +32,13 @@ namespace RE
 			if (!a_out) {
 				return false;
 			}
-			std::construct_at(reinterpret_cast<T*>(a_out->elem), a_value);
+			std::construct_at(reinterpret_cast<T*>(a_out->elem), a_value); // sub_14126b0c0
 			return true;
 		}
 
-		void Free(BSTFreeListElem<T>*& a_node)
+		void Free(BSTFreeListElem<T>*& a_node) // sub_141272D00
 		{
-			std::destroy_at(reinterpret_cast<T*>(a_node->elem));
+			std::destroy_at(reinterpret_cast<T*>(a_node->elem)); // releases funcQuery, then stack
 
 			for (std::uint32_t expected = 0; !lock.compare_exchange_weak(expected, 1); expected = 0) {
 				_mm_pause();
@@ -50,9 +50,9 @@ namespace RE
 		}
 
 		// members
-		std::atomic<std::uint32_t> lock{ 0 };        // 08
-		std::uint32_t              pad0C;            // 0C
-		BSTFreeListElem<T>*        free{ nullptr };  // 10
+		std::atomic<std::uint32_t> lock{ 0 };       // 08
+		std::uint32_t              pad0C;           // 0C
+		BSTFreeListElem<T>*        free{ nullptr }; // 10
 	};
 
 	static_assert(sizeof(BSTFreeList<void*>) == 0x18);
@@ -66,7 +66,7 @@ namespace RE
 			for (size_t i = SIZE; i > 0; --i) {
 				std::destroy_at(std::addressof(elems[i - 1]));
 			}
-		}  // 00
+		} // 00
 
 		explicit BSTStaticFreeList()
 		{
@@ -78,7 +78,7 @@ namespace RE
 		}
 
 		// members
-		BSTFreeListElem<T> elems[SIZE];  // 18
+		BSTFreeListElem<T> elems[SIZE]; // 18
 	};
 
 	// size == 0x18 + sizeof(BSTFreeListElem<T>) * SIZE

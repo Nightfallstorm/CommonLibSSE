@@ -3,6 +3,9 @@
 #include "RE/A/Array.h"
 #include "RE/O/Object.h"
 #include "RE/O/ObjectTypeInfo.h"
+#include "RE/P/PackUnpack.h"
+#include "RE/I/IVMSaveLoadInterface.h"
+#include "RE/I/IVirtualMachine.h"
 
 constexpr auto FLOAT_MINIMUM = 0.0001f;
 
@@ -11,21 +14,17 @@ namespace RE
 	namespace BSScript
 	{
 		Variable::Value::Value(void* a_val) :
-			p(a_val)
-		{}
+			p(a_val) {}
 
-		Variable::Value::~Value()
-		{}
+		Variable::Value::~Value() {}
 
 		Variable::Variable() :
 			varType(TypeInfo::RawType::kNone),
-			value()
-		{}
+			value() {}
 
 		Variable::Variable(const TypeInfo& a_type) :
 			varType(a_type),
-			value()
-		{}
+			value() {}
 
 		Variable::Variable(const Variable& a_rhs) :
 			varType(),
@@ -85,7 +84,7 @@ namespace RE
 			case Type::kString:
 				return value.str == a_rhs.value.str;
 			case Type::kInt:
-				return value.u == a_rhs.value.u;
+				return value.i == a_rhs.value.i;
 			case Type::kFloat:
 				return value.f == a_rhs.value.f;
 			case Type::kBool:
@@ -97,7 +96,7 @@ namespace RE
 			case Type::kBoolArray:
 				return value.arr.get() == a_rhs.value.arr.get();
 			default:
-				assert(false);  // unhandled type
+				assert(false); // unhandled type
 				return false;
 			}
 		}
@@ -136,7 +135,7 @@ namespace RE
 			case Type::kBoolArray:
 				return value.arr.get() < a_rhs.value.arr.get();
 			default:
-				assert(false);  // unhandled type
+				assert(false); // unhandled type
 				return false;
 			}
 		}
@@ -160,6 +159,7 @@ namespace RE
 		{
 			return varType == a_typeInfo;
 		}
+
 		bool Variable::IsArray() const
 		{
 			return varType.IsArray();
@@ -216,41 +216,41 @@ namespace RE
 
 			switch (unmangledType) {
 			case TypeInfo::RawType::kNone:
-				{
-					return false;
-				}
+			{
+				return false;
+			}
 			case TypeInfo::RawType::kObject:
-				{
-					return GetObject() != nullptr;
-				}
+			{
+				return GetObject() != nullptr;
+			}
 			case TypeInfo::RawType::kString:
-				{
-					return !GetString().empty();
-				}
+			{
+				return !GetString().empty();
+			}
 			case TypeInfo::RawType::kInt:
-				{
-					return GetSInt() != 0;
-				}
+			{
+				return GetSInt() != 0;
+			}
 			case TypeInfo::RawType::kFloat:
-				{
-					return std::fabs(GetFloat()) >= FLOAT_MINIMUM;
-				}
+			{
+				return std::fabs(GetFloat()) >= FLOAT_MINIMUM;
+			}
 			case TypeInfo::RawType::kBool:
-				{
-					return GetBool();
-				}
+			{
+				return GetBool();
+			}
 			case TypeInfo::RawType::kNoneArray:
-				{
-					return false;
-				}
+			{
+				return false;
+			}
 			case TypeInfo::RawType::kObjectArray:
 			case TypeInfo::RawType::kStringArray:
 			case TypeInfo::RawType::kIntArray:
 			case TypeInfo::RawType::kFloatArray:
 			case TypeInfo::RawType::kBoolArray:
-				{
-					return GetArray() != nullptr && GetArray()->size() > 0;
-				}
+			{
+				return GetArray() != nullptr && GetArray()->size() > 0;
+			}
 			case TypeInfo::RawType::kArraysEnd:
 				return false;
 			}
@@ -391,9 +391,11 @@ namespace RE
 				value.arr.~BSTSmartPointer();
 				break;
 			default:
-				assert(false);  // unhandled type
+				assert(false); // unhandled type
 				break;
 			}
+
+			// TODO: Must stay in CLIB. `Variable& Variable::operator=(const Variable& a_rhs)` does not clear value, causing double-free or invalid ~BSFixedString on non-string type
 			value.p = nullptr;
 		}
 
@@ -423,7 +425,7 @@ namespace RE
 				value.arr = a_rhs.value.arr;
 				break;
 			default:
-				assert(false);  // unhandled type
+				assert(false); // unhandled type
 				break;
 			}
 		}

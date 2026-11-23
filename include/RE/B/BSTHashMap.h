@@ -132,6 +132,24 @@ namespace RE
 
 			union value_union
 			{
+				// TODO: Ctor and Dtor is removed as a git change, get logs for when pushing to CLIB
+				// The ctor/dtor was causing double-free, on objects, causing smart pointers to over-decrement
+				/*
+				 * Proof logic:
+				bool VirtualMachine::AttemptObjectReset(BSTSmartPointer<Object>& a_object)
+				{
+					// Observe without the git change, single ref decrement. With the changes, no decrement
+					BREADCRUMB_WITH_DATA(getObjectRefCount(a_object.get()))
+					// Test time
+					{
+						BSTScrapHashMap<VMHandle, BSTSmartPointer<Object>> testMap;
+						//auto test = Test("TEST");
+						testMap.emplace(0, a_object);
+						testMap.clear();
+					}
+				BREADCRUMB_WITH_DATA(getObjectRefCount(a_object.get()))
+				*/
+				// TODO: Worth having a unit test to ensure no double-free slips back in
 				value_union() {}
 				~value_union() {}
 				value_type value;
@@ -308,9 +326,7 @@ namespace RE
 				assert(entries != nullptr);
 				for (size_type i = 0; i < Parent::_capacity; ++i) {
 					if (entries[i].has_value()) {
-						auto& value = entries[i].value_data.value;
-						entries[i].next = nullptr;  // slot is free before the value's destructor runs
-						std::destroy_at(std::addressof(value));
+						[[maybe_unused]] auto doomed = std::move(entries[i]).steal();  // slot is already free when the value's destructor runs at scope end
 					}
 				}
 				Parent::_free = Parent::_capacity;

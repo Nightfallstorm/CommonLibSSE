@@ -1,6 +1,7 @@
 #include "RE/A/Argument.h"
 
-#include <cstdint>
+#include "RE/B/BSStorage.h"
+#include "RE/I/IVMSaveLoadInterface.h"
 
 namespace
 {
@@ -33,21 +34,6 @@ namespace
 
 		return decodedInt;
 	}
-
-	void WritePackedInt(RE::BSScript::BSBitWriter& a_writer, std::int32_t a_val)
-	{
-		const auto encoded = (static_cast<std::uint32_t>(a_val) << 1) ^ static_cast<std::uint32_t>(a_val >> 31);
-		if (encoded < 0x20) {
-			a_writer.Write(encoded | 0x20, 6);
-		} else if (encoded < 0x2000) {
-			a_writer.Write(encoded & 0x1F, 6);
-			a_writer.Write(((encoded >> 5) & 0xFF) | 0x100, 9);
-		} else {
-			a_writer.Write(encoded & 0x1F, 6);
-			a_writer.Write((encoded >> 5) & 0xFF, 9);
-			a_writer.Write(encoded >> 13, 19);
-		}
-	}
 }
 
 namespace RE::BSScript::ByteCode
@@ -60,26 +46,26 @@ namespace RE::BSScript::ByteCode
 	{}
 
 	Argument::Argument() :
-		type(Type::kNone), value(nullptr)
+		type(Type::kNone), value(0)
 	{}
 
 	Argument::Argument(const Type& a_type) :
 		type(a_type),
-		value(nullptr)
+		value(0)
 	{}
 
 	Argument::Argument(const Argument& a_rhs) :
 		type(Type::kNone),
-		value(nullptr)
+		value(0)
 	{
 		Assign(a_rhs);
 	}
 
 	Argument::Argument(Argument&& a_rhs) noexcept :
-		type(a_rhs.type), value(a_rhs.value.p)
+		type(std::move(a_rhs.type))
 	{
+		value.p = a_rhs.value.p;
 		a_rhs.value.p = nullptr;
-		a_rhs.type = Type::kNone;
 	}
 
 	Argument::~Argument()
@@ -101,17 +87,20 @@ namespace RE::BSScript::ByteCode
 		if (this != std::addressof(a_rhs)) {
 			Reset();
 
-			type = a_rhs.type;
-			value.p = a_rhs.value.p;
-			a_rhs.type = Type::kNone;
+			type = std::move(a_rhs.type);
+			value.p = std::move(a_rhs.value.p);
 			a_rhs.value.p = nullptr;
 		}
 		return *this;
 	}
 
-	bool Argument::IsNone() const
+	void Argument::Reset()
 	{
-		return type == Type::kNone;
+		if (type == Type::kIdentifier || type == Type::kString) {
+			value.string.~BSFixedString();
+		}
+		value.p = nullptr;
+		type = Type::kNone;
 	}
 
 	bool Argument::IsIdentifier() const
@@ -124,40 +113,9 @@ namespace RE::BSScript::ByteCode
 		return type == Type::kString;
 	}
 
-	bool Argument::IsInt() const
-	{
-		return type == Type::kInt;
-	}
-
-	bool Argument::IsFloat() const
-	{
-		return type == Type::kFloat;
-	}
-
-	bool Argument::IsBool() const
-	{
-		return type == Type::kBool;
-	}
-
-	bool Argument::IsLocalVar() const
-	{
-		return type == Type::kLocalVarIdx;
-	}
-
-	bool Argument::IsMemberVar() const
-	{
-		return type == Type::kMemberVarIdx;
-	}
-
 	Argument::Type Argument::GetType() const
 	{
 		return type;
-	}
-
-	BSFixedString Argument::GetIdentifier() const
-	{
-		assert(type == Type::kString || type == Type::kIdentifier);
-		return value.string;
 	}
 
 	BSFixedString Argument::GetString() const
@@ -184,58 +142,65 @@ namespace RE::BSScript::ByteCode
 		return value.b;
 	}
 
-	std::uint32_t Argument::GetLocalVarIdx() const
+	[[nodiscard]] std::uint32_t Argument::GetLocalVarIdx() const
 	{
 		assert(type == Type::kLocalVarIdx);
 		return value.idx;
 	}
 
-	std::uint32_t Argument::GetMemberVarIdx() const
+	[[nodiscard]] std::uint32_t Argument::GetMemberVarIdx() const
 	{
 		assert(type == Type::kMemberVarIdx);
 		return value.idx;
 	}
 
-	void Argument::SetIdentifier(const BSFixedString& a_val)
+	void Argument::SetLocalVarIdx(const std::uint32_t idx)
 	{
-		ChangeType(Type::kIdentifier);
-		value.string = a_val;
+		Reset();
+		type = Type::kLocalVarIdx;
+		value.idx = idx;
 	}
 
-	void Argument::SetString(const BSFixedString& a_val)
+	void Argument::SetMemberVarIdx(const std::uint32_t idx)
 	{
-		ChangeType(Type::kString);
-		value.string = a_val;
+		Reset();
+		type = Type::kMemberVarIdx;
+		value.idx = idx;
 	}
 
-	void Argument::SetInt(std::int32_t a_val)
+	void Argument::SetInt(std::int32_t i)
 	{
-		ChangeType(Type::kInt);
-		value.i = a_val;
+		Reset();
+		type = Type::kInt;
+		value.i = i;
 	}
 
-	void Argument::SetFloat(float a_val)
+	void Argument::SetString(const BSFixedString& string)
 	{
-		ChangeType(Type::kFloat);
-		value.f = a_val;
+		Reset();
+		type = Type::kString;
+		value.string = string;
 	}
 
-	void Argument::SetBool(bool a_val)
+	void Argument::SetFloat(float f)
 	{
-		ChangeType(Type::kBool);
-		value.b = a_val;
+		Reset();
+		type = Type::kFloat;
+		value.f = f;
 	}
 
-	void Argument::SetLocalVarIdx(const std::uint32_t a_val)
+	void Argument::SetBool(bool b)
 	{
-		ChangeType(Type::kLocalVarIdx);
-		value.idx = a_val;
+		Reset();
+		type = Type::kBool;
+		value.b = b;
 	}
 
-	void Argument::SetMemberVarIdx(const std::uint32_t a_val)
+	void Argument::SetIdentifier(const BSFixedString& identifier)
 	{
-		ChangeType(Type::kMemberVarIdx);
-		value.idx = a_val;
+		Reset();
+		type = Type::kIdentifier;
+		value.string = identifier;
 	}
 
 	// Read the "Type" from the stream, then read variable amount of bits for the value
@@ -299,9 +264,9 @@ namespace RE::BSScript::ByteCode
 	}
 
 	// Same as ReadFromBitStream, but skips instead
-	void Argument::SkipFromBitStream(BSBitReader& a_reader, const std::uint32_t a_localVarBitCount, const std::uint32_t a_memberVarBitCount)
+	void Argument::SkipFromBitStream(RE::BSScript::BSBitReader& reader, std::uint32_t localVarBitCount, std::uint32_t memberVarBitCount)
 	{
-		const auto rawType = static_cast<Type>(a_reader.readRawBits(3));
+		const auto rawType = static_cast<Argument::Type>(reader.readRawBits(3));
 
 		if (rawType > Type::kMemberVarIdx) {
 			// Unexpected type value
@@ -317,87 +282,36 @@ namespace RE::BSScript::ByteCode
 		case Type::kIdentifier:
 		case Type::kString:
 			{
-				a_reader.readRawBits(62);
+				reader.readRawBits(62);
 				break;
 			}
 		case Type::kInt:
 			{
-				ReadPackedInt(a_reader);
+				ReadPackedInt(reader);
 				break;
 			}
 		case Type::kFloat:
 			{
-				a_reader.readRawBits(32);
+				reader.readRawBits(32);
 				break;
 			}
 		case Type::kBool:
 			{
-				a_reader.readRawBits(1);
+				reader.readRawBits(1);
 				break;
 			}
 		case Type::kLocalVarIdx:
 			{
-				a_reader.readRawBits(a_localVarBitCount);
+				reader.readRawBits(localVarBitCount);
 				break;
 			}
 
 		case Type::kMemberVarIdx:
 			{
-				a_reader.readRawBits(a_memberVarBitCount);
+				reader.readRawBits(memberVarBitCount);
 				break;
 			}
 		}
-	}
-
-	void Argument::WriteToBitStream(BSBitWriter& a_writer, const std::uint32_t a_localVarBitCount, const std::uint32_t a_memberVarBitCount) const
-	{
-		a_writer.Write(static_cast<std::uint64_t>(GetType()), 3);
-		switch (GetType()) {
-		case Type::kIdentifier:
-		case Type::kString:
-			{
-				// Bit stream must hold a strong reference. It is manually released by `~PackedInstructionStream`
-				alignas(RE::BSFixedString) std::byte keepAlive[sizeof(RE::BSFixedString)];
-				new (keepAlive) RE::BSFixedString(GetString());
-
-				a_writer.Write(reinterpret_cast<std::uintptr_t>(GetString().underlying()) >> 2, 62);
-				break;
-			}
-		case Type::kInt:
-			{
-				WritePackedInt(a_writer, GetInt());
-				break;
-			}
-		case Type::kFloat:
-			a_writer.Write(std::bit_cast<std::uint32_t>(GetFloat()), 32);
-			break;
-		case Type::kBool:
-			a_writer.Write(GetBool() ? 1 : 0, 1);
-			break;
-		case Type::kLocalVarIdx:
-			a_writer.Write(GetLocalVarIdx(), a_localVarBitCount);
-			break;
-		case Type::kMemberVarIdx:
-			a_writer.Write(GetMemberVarIdx(), a_memberVarBitCount);
-			break;
-		default:
-			break;
-		}
-	}
-
-	void Argument::ChangeType(const Type a_type)
-	{
-		Reset();
-		type = a_type;
-	}
-
-	void Argument::Reset()
-	{
-		if (type == Type::kIdentifier || type == Type::kString) {
-			value.string.~BSFixedString();
-		}
-		value.p = nullptr;
-		type = Type::kNone;
 	}
 
 	void Argument::Assign(const Argument& a_rhs)

@@ -72,12 +72,12 @@ namespace RE
 
 		bool IVirtualMachine::CreateObject(const BSFixedString& a_className, BSTScrapHashMap<BSFixedString, Variable>& a_propertyMap, BSTSmartPointer<Object>& a_objPtr)
 		{
-			return CreateObject1(a_className, a_propertyMap, a_objPtr);
+			return CreateObjectWithProperties(a_className, a_propertyMap, a_objPtr);
 		}
 
 		bool IVirtualMachine::CreateObject(const BSFixedString& a_className, BSTSmartPointer<Object>& a_result)
 		{
-			return CreateObject2(a_className, a_result);
+			return CreateObjectWithoutProperties(a_className, a_result);
 		}
 
 		bool IVirtualMachine::DispatchMethodCall(BSTSmartPointer<Object>& a_obj, const BSFixedString& a_fnName, IFunctionArguments* a_args, BSTSmartPointer<IStackCallbackFunctor>& a_result)

@@ -2,11 +2,19 @@
 
 #include "RE/B/BSIntrusiveRefCounted.h"
 
+template <typename T>
+concept Numeric = std::integral<T> || std::floating_point<T>;
+
 namespace RE
 {
 	namespace BSStorageDefs
 	{
-		enum class ErrorCode;
+		enum class ErrorCode
+		{
+			kSuccess = 0,
+			kUnk = 1,
+			// More error codes, unknown at this time
+		};
 		enum class SeekMode;
 	}
 
@@ -19,7 +27,6 @@ namespace RE
 		struct WriteBuffer
 		{
 		public:
-			// members
 			std::uint64_t size;      // 00
 			void*         startPtr;  // 08
 			void*         curPtr;    // 10

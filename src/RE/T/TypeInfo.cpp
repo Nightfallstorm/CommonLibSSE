@@ -155,8 +155,6 @@ namespace RE
 
 		std::string TypeInfo::TypeAsString() const
 		{
-			constexpr auto badTypeName = "<bad type>";
-
 			switch (GetUnmangledRawType()) {
 			case RawType::kNone:
 				return "None";
@@ -171,14 +169,14 @@ namespace RE
 			case RawType::kObject:
 				{
 					auto info = GetTypeInfo();
-					return info ? info->name.c_str() : badTypeName;
+					return info ? info->name.c_str() : "<bad_type>";
 				}
 			case RawType::kNoneArray:
-				return badTypeName;
+				return "<bad_type>";
 			case RawType::kObjectArray:
 				{
 					auto info = GetTypeInfo();
-					return info ? std::string(info->name.c_str()) + "[]" : badTypeName;
+					return info ? std::string(info->name.c_str()) + "[]" : "<bad_type>[]";
 				}
 			case RawType::kStringArray:
 				return "String[]";
@@ -189,21 +187,22 @@ namespace RE
 			case RawType::kBoolArray:
 				return "Bool[]";
 			default:
-				return badTypeName;
+				return "<bad_type>";
 			}
 		}
 
 		TypeInfo TypeInfo::GetElementTypeOfArray() const
 		{
+			auto elementTypeInfo = TypeInfo();
 			assert(IsArray());
 			if (IsLiteralArray()) {
-				return TypeInfo(static_cast<RawType>(_rawType.underlying() - 0xA));
+				// Quick cast of literal array -> literal type
+				elementTypeInfo.SetType(static_cast<RawType>(_rawType.underlying() - 0xA));
+			} else if (IsObjectArray()) {
+				auto arrayBitMask = ~static_cast<long long>(1);
+				elementTypeInfo.SetType(static_cast<RawType>(_rawType.underlying() & arrayBitMask));
 			}
-			if (IsObjectArray()) {
-				constexpr auto arrayBitMask = ~static_cast<long long>(1);
-				return TypeInfo(static_cast<RawType>(_rawType.underlying() & arrayBitMask));
-			}
-			return {};
+			return elementTypeInfo;
 		}
 
 		void TypeInfo::SetType(RawType a_type)

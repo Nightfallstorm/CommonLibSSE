@@ -26,6 +26,62 @@ namespace RE
 		};
 		static_assert(sizeof(ThreadScrapHeap) == 0xA0);
 
+		// untyped core, holds the two relocations once
+		class AutoScrapBufferBase
+		{
+		public:
+			AutoScrapBufferBase(const AutoScrapBufferBase&) = delete;
+			AutoScrapBufferBase& operator=(const AutoScrapBufferBase&) = delete;
+
+			void swap(AutoScrapBufferBase& a_rhs) noexcept { std::swap(_data, a_rhs._data); }
+
+		protected:
+			// MemoryManager::AutoScrapBuffer::ctor_140C01F10 - takes the size in BYTES (low 32 bits used), allocates from the current thread's scrap heap, size 0 takes a placeholder
+			AutoScrapBufferBase(std::size_t a_size, std::size_t a_alignment)
+			{
+				// TODO: Proper AE/VR
+				if (true) {
+					_data = std::malloc(a_size);
+					return;
+				}
+				// TODO: AE/VR
+				using func_t = AutoScrapBufferBase* (*)(AutoScrapBufferBase*, std::size_t, std::size_t);
+				static REL::Relocation<func_t> func{ REL::Offset(0xC01F10) };
+				func(this, a_size, a_alignment);
+			}
+
+			// sub_140c01fa0
+			~AutoScrapBufferBase()
+			{
+				if (true) {
+					std::free(_data);
+					return;
+				}
+				// TODO: AE/VR
+				using func_t = void (*)(AutoScrapBufferBase*);
+				static REL::Relocation<func_t> func{ REL::Offset(0xC01FA0) };
+				func(this);
+			}
+
+			void* _data;  // 00
+		};
+		static_assert(sizeof(AutoScrapBufferBase) == 0x8);
+
+		// typed view, T is raw memory only: elements are neither constructed nor destroyed
+		template <class T = std::byte>
+		class AutoScrapBuffer : public AutoScrapBufferBase
+		{
+			static_assert(std::is_trivially_destructible_v<T>, "AutoScrapBuffer never destroys its elements");
+
+		public:
+			explicit AutoScrapBuffer(std::size_t a_count, std::size_t a_alignment = alignof(T)) :
+				AutoScrapBufferBase(a_count * sizeof(T), a_alignment)
+			{}
+
+			[[nodiscard]] T* get() const noexcept { return static_cast<T*>(_data); }
+		};
+		static_assert(sizeof(AutoScrapBuffer<>) == 0x8);
+
 		[[nodiscard]] static MemoryManager* GetSingleton()
 		{
 			using func_t = decltype(&MemoryManager::GetSingleton);

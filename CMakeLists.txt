@@ -30,6 +30,12 @@ project(
 include(CheckIPOSupported)
 include(GNUInstallDirs)
 
+# For Clang-CL only, ensures IDEs like CLION properly see CLIB-NG headers
+add_compile_options(
+		/clang:-I${CMAKE_SOURCE_DIR}/include
+		/clang:-I${CMAKE_SOURCE_DIR}/extern/openvr/headers
+)
+
 if("${PROJECT_SOURCE_DIR}" STREQUAL "${PROJECT_BINARY_DIR}")
 	message(FATAL_ERROR "in-source builds are not allowed")
 endif()

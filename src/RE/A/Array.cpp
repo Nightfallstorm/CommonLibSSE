@@ -1,13 +1,18 @@
 #include "RE/A/Array.h"
 
+#include "RE/E/ErrorLogger.h"
+#include "RE/I/IVirtualMachine.h"
+#include "RE/I/IVMSaveLoadInterface.h"
+#include "RE/O/ObjectTypeInfo.h"
+
 namespace RE
 {
 	namespace BSScript
 	{
-		Array::Array(const TypeInfo& a_typeInfo, const uint32_t a_size) :
-			_elementType(a_typeInfo), _size(a_size)
+		Array::Array(TypeInfo& a_typeInfo, uint32_t a_size) :
+		_elementType(a_typeInfo), _size(a_size)
 		{
-			// Safety: Variable data must be 0-initialized, to prevent accessing garbage data when force-assigning new type
+			// Safety: Variable data must be 0-initialized, to prevent garbage data when force-assigning new type
 			std::memset(_data, 0, size() * sizeof(Variable));
 			for (auto& var : *this) {
 				var = Variable(a_typeInfo);
@@ -145,7 +150,7 @@ namespace RE
 
 		[[nodiscard]] bool Array::empty() const noexcept
 		{
-			return size() == 0;
+			return size() <= 0;
 		}
 
 		[[nodiscard]] auto Array::size() const noexcept

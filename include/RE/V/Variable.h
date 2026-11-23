@@ -1,14 +1,21 @@
 #pragma once
 
 #include "RE/B/BSFixedString.h"
+#include "RE/B/BSStorage.h"
 #include "RE/B/BSTSmartPointer.h"
 #include "RE/T/TypeInfo.h"
 
 #undef GetObject
+namespace RE {
+	class LoadStorageWrapper;
+}
+
 namespace RE
 {
 	namespace BSScript
 	{
+		class IVirtualMachine;
+		class IVMSaveLoadInterface;
 		class Array;
 		class Object;
 
@@ -85,7 +92,6 @@ namespace RE
 
 			template <class T>
 			[[nodiscard]] T Unpack() const;
-
 		private:
 			void ChangeType(TypeInfo::RawType a_type);
 			void Cleanup();

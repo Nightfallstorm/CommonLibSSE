@@ -1,18 +1,23 @@
 #include "RE/S/StackFrame.h"
 
 #include "RE/I/IFunction.h"
+#include "RE/I/IVMSaveLoadInterface.h"
 #include "RE/O/ObjectTypeInfo.h"
+#include "RE/S/ScriptFunction.h"
 #include "RE/S/Stack.h"
+#include "RE/U/UnlinkedTypes.h"
 
 namespace RE
 {
 	namespace BSScript
 	{
-		StackFrame::StackFrame(Stack* a_stack, const std::uint32_t a_frameSize) :
-			parent(a_stack), size(a_frameSize)
+		StackFrame::StackFrame(Stack* a_stack, std::uint32_t a_frameSize) : parent(a_stack), size(a_frameSize)
 		{
 			previousFrame = nullptr;
+			owningFunction = nullptr;
+			owningObjectType = nullptr;
 			instructionPointer = 0;
+			self = Variable();
 			instructionsValid = true;
 
 			const auto pageHint = GetPageForFrame();
@@ -23,10 +28,16 @@ namespace RE
 
 		StackFrame::~StackFrame()
 		{
+			owningFunction = nullptr;
+			owningObjectType = nullptr;
+			self = Variable();
+
 			const auto pageHint = GetPageForFrame();
 			for (std::uint32_t i = 0; i < size; ++i) {
 				GetStackFrameVariable(i, pageHint) = Variable();
 			}
+
+			// owningFunction, owningObjectType and self automatic cleanup
 		}
 
 		std::uint32_t StackFrame::GetPageForFrame() const

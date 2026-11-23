@@ -2262,6 +2262,7 @@ set(SOURCES
 	src/RE/B/BSSystemFileStorage.cpp
 	src/RE/B/BSTArray.cpp
 	src/RE/B/BSTCreateFactoryManager.cpp
+	src/RE/B/BSTMessageQueue.cpp
 	src/RE/B/BSTask.cpp
 	src/RE/B/BSTempNodeManager.cpp
 	src/RE/B/BSTreeNode.cpp
@@ -2404,6 +2405,7 @@ set(SOURCES
 	src/RE/F/FindMaxMagnitudeVisitor.cpp
 	src/RE/F/FirstPersonState.cpp
 	src/RE/F/FormTypes.cpp
+	src/RE/F/FunctionMessage.cpp
 	src/RE/F/FurnitureCameraState.cpp
 	src/RE/F/FxDelegate.cpp
 	src/RE/F/FxDelegateArgs.cpp
@@ -2438,6 +2440,7 @@ set(SOURCES
 	src/RE/G/GiftMenu.cpp
 	src/RE/H/HUDMeter.cpp
 	src/RE/H/HUDObject.cpp
+	src/RE/H/HandlePolicy.cpp
 	src/RE/H/Hazard.cpp
 	src/RE/H/HeapBlock.cpp
 	src/RE/H/HeldStateHandler.cpp
@@ -2463,6 +2466,7 @@ set(SOURCES
 	src/RE/H/hkpWorldObject.cpp
 	src/RE/I/IAnimationGraphManagerHolder.cpp
 	src/RE/I/IFormFactory.cpp
+	src/RE/I/IFuncCallQuery.cpp
 	src/RE/I/IFunction.cpp
 	src/RE/I/IHandlerFunctor.cpp
 	src/RE/I/IMemoryStore.cpp
@@ -2472,6 +2476,7 @@ set(SOURCES
 	src/RE/I/INISettingCollection.cpp
 	src/RE/I/IObjectHandlePolicy.cpp
 	src/RE/I/IStackCallbackFunctor.cpp
+	src/RE/I/IVMSaveLoadInterface.cpp
 	src/RE/I/IVirtualMachine.cpp
 	src/RE/I/IngredientItem.cpp
 	src/RE/I/InputEvent.cpp
@@ -2599,6 +2604,7 @@ set(SOURCES
 	src/RE/S/Stream.cpp
 	src/RE/S/StreamBase.cpp
 	src/RE/S/Sun.cpp
+	src/RE/S/SuspendedStack.cpp
 	src/RE/Skyrim.cpp
 	src/RE/T/TES.cpp
 	src/RE/T/TESAIForm.cpp
