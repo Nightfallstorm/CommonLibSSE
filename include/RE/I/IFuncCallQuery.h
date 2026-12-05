@@ -28,7 +28,7 @@ namespace RE
 					kSetter
 				};
 
-				virtual ~IFuncCallQuery();  // 00
+				virtual ~IFuncCallQuery() = default;  // 00
 
 				// add
 				virtual bool GetFunctionCallInfo(CallType& a_callType, BSTSmartPointer<ObjectTypeInfo>& a_objType, BSFixedString& a_name, Variable& a_obj, BSScrapArray<Variable>& a_args) const = 0;  // 01

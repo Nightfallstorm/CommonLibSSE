@@ -30,7 +30,7 @@ namespace RE
 				kRemoveItem = 24
 			};
 
-			virtual ~DelayFunctor();  // 00
+			virtual ~DelayFunctor() = default;  // 00
 
 			// add
 			virtual RE::BSScript::Variable operator()() = 0;                                                          // 01

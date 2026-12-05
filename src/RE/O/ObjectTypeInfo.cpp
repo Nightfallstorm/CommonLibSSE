@@ -1,5 +1,6 @@
 #include "RE/O/ObjectTypeInfo.h"
 
+#include "../../../../PapyrusNative/src/PCH.h"
 #include "RE/I/IFunction.h"
 #include "RE/L/LinkContext.h"
 
@@ -7,6 +8,8 @@ namespace RE
 {
 	namespace BSScript
 	{
+		class ErrorLogger;
+
 		ObjectTypeInfo::ObjectTypeInfo(const BSFixedString& a_className)
 		{
 			name = a_className;
@@ -188,6 +191,89 @@ namespace RE
 			return static_cast<std::uint32_t>(-1);
 		}
 
+		bool ObjectTypeInfo::LookupMemberVariable(VariableInfo& a_nameOut, std::uint32_t a_slot)
+		{
+			auto type = BSTSmartPointer(this);
+			while (type) {
+				const auto          parent = type->parentTypeInfo;
+				const std::uint32_t parentTotal = parent ? parent->GetTotalNumVariables() : 0;
+				if (a_slot >= parentTotal) {
+					a_slot -= parentTotal;
+					if (a_slot < type->GetNumVariables()) {
+						a_nameOut = type->GetVariableIter()[a_slot];
+						return true;
+					}
+					return false;
+				}
+				type = parent;
+			}
+			return false;
+		}
+
+		bool ObjectTypeInfo::LookupMemberFunction(const BSFixedString& a_stateName, const BSFixedString& a_fnName, BSTSmartPointer<IFunction>& a_outFunc, bool requireLinked)
+		{
+			a_outFunc = nullptr;
+			if (linkedValid == LinkValidState::kLinkedValid || (!requireLinked && linkedValid == LinkValidState::kLinkedInvalid)) {
+				if (!a_stateName.empty()) {
+					for (size_t i = 0; i < GetNumNamedStates(); i++) {
+						if (const auto& stateInfo = GetNamedStateIter()[i]; stateInfo.name == a_stateName) {
+							for (size_t i = 0; i < stateInfo.GetNumFuncs(); i++) {
+								if (auto& [func] = stateInfo.GetFuncIter()[i]; func->GetName() == a_fnName) {
+									a_outFunc = func;
+									return true;
+								}
+							}
+						}
+					}
+				} else {
+					for (size_t i = 0; i < GetNumMemberFuncs(); i++) {
+						if (const auto& [func] = GetMemberFuncIter()[i]; func->GetName() == a_fnName) {
+							a_outFunc = func;
+							return true;
+						}
+					}
+				}
+
+			} else if (linkedValid == LinkValidState::kNotLinked && !requireLinked) {
+				auto unlinkedFunction = GetUnlinkedFunctionIter();
+				while (unlinkedFunction != nullptr) {
+					auto func = unlinkedFunction->func;
+					if (func->GetName() == a_fnName && func->GetStateName() == a_stateName && !func->GetIsStatic()) {
+						a_outFunc = func;
+						return true;
+					}
+					unlinkedFunction = unlinkedFunction->next;
+				}
+			}
+
+			return false;
+		}
+
+		bool ObjectTypeInfo::LookupStaticFunction(const BSFixedString& a_fnName, BSTSmartPointer<IFunction>& a_outFunc, const bool requireLinked)
+		{
+			a_outFunc = nullptr;
+			if (linkedValid == LinkValidState::kLinkedValid || (!requireLinked && linkedValid == LinkValidState::kLinkedInvalid)) {
+				for (size_t i = 0; i < GetNumGlobalFuncs(); i++) {
+					if (const auto& [func] = GetGlobalFuncIter()[i]; func->GetName() == a_fnName) {
+						a_outFunc = func;
+						return true;
+					}
+				}
+			} else if (linkedValid == LinkValidState::kNotLinked && !requireLinked) {
+				auto unlinkedFunction = GetUnlinkedFunctionIter();
+				while (unlinkedFunction != nullptr) {
+					auto func = unlinkedFunction->func;
+					if (func->GetName() == a_fnName && func->GetIsStatic()) {
+						a_outFunc = func;
+						return true;
+					}
+					unlinkedFunction = unlinkedFunction->next;
+				}
+			}
+
+			return false;
+		}
+
 		[[nodiscard]] bool ObjectTypeInfo::HasAutoState() const noexcept
 		{
 			return autoStateIndex < namedStateCount;
@@ -285,6 +371,22 @@ namespace RE
 				name = "";
 				parentTypeInfo = nullptr;
 			}
+		}
+
+		bool ObjectTypeInfo::GetPropertyInfo(const char* a_propertyName, BSTSmartPointer<ObjectTypeInfo>& a_outType, PropertyTypeInfo& a_outInfo)
+		{
+			const BSFixedString propertyName = a_propertyName != nullptr ? a_propertyName : "";
+			for (auto type = this; type != nullptr; type = type->parentTypeInfo.get()) {
+				const auto* properties = type->GetPropertyIter();
+				for (std::uint32_t i = 0; i < type->GetNumProperties(); ++i) {
+					if (properties[i].name == propertyName) {
+						a_outInfo = properties[i].info;
+						a_outType = BSTSmartPointer(type);
+						return true;
+					}
+				}
+			}
+			return false;
 		}
 	}
 }

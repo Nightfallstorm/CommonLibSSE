@@ -22,7 +22,7 @@ namespace RE
 				inline static constexpr auto RTTI = RTTI_BSScript__UnlinkedTypes__Function__ConvertTypeFunctor;
 				inline static constexpr auto VTABLE = VTABLE_BSScript__UnlinkedTypes__Function__ConvertTypeFunctor;
 
-				virtual ~ConvertTypeFunctor();  // 00
+				virtual ~ConvertTypeFunctor() = default;  // 00
 
 				virtual bool ConvertVariableType(BSFixedString* a_typeAsString, TypeInfo& a_typeOut) = 0;  // 01
 			};
@@ -31,7 +31,7 @@ namespace RE
 			class LinkerConvertTypeFunctor : public ConvertTypeFunctor
 			{
 			public:
-				~LinkerConvertTypeFunctor() override;  // 00
+				~LinkerConvertTypeFunctor() override = default;  // 00
 
 				bool ConvertVariableType(BSFixedString* a_typeAsString, TypeInfo& a_typeOut) override;  // 01 - This just jumps to LinkerProcessor::ConvertVariableType
 
