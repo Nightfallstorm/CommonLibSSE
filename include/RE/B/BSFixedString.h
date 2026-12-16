@@ -259,6 +259,20 @@ namespace RE
 	};
 }
 
+namespace std
+{
+	// Strings are interned, so equal strings share one pointer and the pointer is the hash. The exception is `operator==`, which also treats every empty string as equal
+	// (a null pointer and a pooled empty entry), so all of those must hash the same
+	template <class CharT>
+	struct hash<RE::detail::BSFixedString<CharT>>
+	{
+		[[nodiscard]] std::size_t operator()(const RE::detail::BSFixedString<CharT>& a_key) const noexcept
+		{
+			return a_key.empty() ? 0 : std::hash<const void*>()(a_key.underlying());
+		}
+	};
+}
+
 #ifdef FMT_VERSION
 template <>
 struct fmt::formatter<RE::BSFixedString>
