@@ -30,6 +30,12 @@ namespace RE
 			virtual void                   ReleaseHandle(VMHandle a_handle) = 0;                                         // 0A
 			virtual void                   ConvertHandleToString(VMHandle a_handle, BSFixedString& a_strOut) const = 0;  // 0B
 
+			static inline IObjectHandlePolicy* GetHandlePolicy() noexcept
+			{
+				static REL::Relocation<IObjectHandlePolicy**> handlePolicy{ REL::VariantID(527437, 414391, 0x3422948) };
+				return *handlePolicy;
+			}
+
 			bool     HandleIsType(FormType a_typeID, VMHandle a_handle);
 			VMHandle GetHandleForObject(FormType a_typeID, const TESForm* a_srcData);
 			TESForm* GetObjectForHandle(FormType a_typeID, VMHandle a_handle);

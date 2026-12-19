@@ -43,7 +43,7 @@ namespace RE
 
 			~AutoScrapBufferBase()
 			{
-				MemoryManager::GetSingleton()->GetThreadScrapHeap()->Deallocate(_data);
+				// MemoryManager::GetSingleton()->GetThreadScrapHeap()->Deallocate(_data);
 			}
 
 			void* _data;  // 00

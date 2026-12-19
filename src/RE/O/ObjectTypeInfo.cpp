@@ -408,5 +408,21 @@ namespace RE
 				parentTypeInfo = nullptr;
 			}
 		}
+
+		bool ObjectTypeInfo::GetPropertyInfo(const char* a_propertyName, BSTSmartPointer<ObjectTypeInfo>& a_outType, PropertyTypeInfo& a_outInfo)
+		{
+			const BSFixedString propertyName = a_propertyName != nullptr ? a_propertyName : "";
+			for (auto type = this; type != nullptr; type = type->parentTypeInfo.get()) {
+				const auto* properties = type->GetPropertyIter();
+				for (std::uint32_t i = 0; i < type->GetNumProperties(); ++i) {
+					if (properties[i].name == propertyName) {
+						a_outInfo = properties[i].info;
+						a_outType = BSTSmartPointer(type);
+						return true;
+					}
+				}
+			}
+			return false;
+		}
 	}
 }

@@ -1,7 +1,9 @@
 #include "RE/O/Object.h"
 
+#include "RE/A/Array.h"
 #include "RE/I/IObjectHandlePolicy.h"
 #include "RE/O/ObjectTypeInfo.h"
+#include "RE/T/TLSData.h"
 #include "RE/V/VirtualMachine.h"
 
 static constexpr std::uintptr_t kPendingResetBit = 0x1;
@@ -19,6 +21,36 @@ namespace
 	{
 		static REL::Relocation<RE::BSScript::IObjectHandlePolicy**> handlePolicy{ REL::VariantID(527437, 414391, 0x3422948) };
 		*handlePolicy = a_policy;
+	}
+
+	// sub_141235D50 + the per-variable part of sub_141242410: drops what an object variable refers to, and reaches into the array an array variable refers to
+	// Nothing ever changes a variable's type, and ints, floats, bools and strings (also inside arrays) are left alone
+	void ReleaseReferences(RE::BSScript::Variable& a_variable);
+
+	void ReleaseArrayReferences(RE::BSScript::Array& a_array)
+	{
+		// Original (sub_141242410): no array lock is taken, and nested arrays recurse
+		for (auto& element : a_array) {
+			ReleaseReferences(element);
+		}
+	}
+
+	void ReleaseReferences(RE::BSScript::Variable& a_variable)
+	{
+		if (a_variable.IsObject()) {
+			if (a_variable.GetObject() != nullptr) {
+				// The original runs the release with the TLS task flag at 0x14 and restores it afterwards
+				const auto data = RE::GetStaticTLSData();
+				const auto originalFlag = data->taskFlag;
+				data->taskFlag = 0x14;
+				a_variable = RE::BSScript::Variable(a_variable.GetType());  // A null object of the same declared type
+				data->taskFlag = originalFlag;
+			}
+		} else if (a_variable.IsArray()) {
+			if (const auto array = a_variable.GetArray(); array != nullptr) {
+				ReleaseArrayReferences(*array);
+			}
+		}
 	}
 
 	void SpinBackoff(std::uint32_t& a_spins) noexcept
@@ -277,8 +309,8 @@ namespace RE
 		{
 			const auto variableCount = type->GetVariableCount();
 
-			for (size_t i = 0; i < variableCount; i++) {
-				variables[i] = Variable();
+			for (std::uint32_t i = 0; i < variableCount; i++) {
+				ReleaseReferences(variables[i]);
 			}
 		}
 
