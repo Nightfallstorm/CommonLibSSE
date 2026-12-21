@@ -97,7 +97,7 @@ namespace RE
 				BSFixedString               className;               // 08
 				BSFixedString               stateName;               // 10
 				BSFixedString               functionName;            // 18
-				BSScrapArray<std::uint16_t> instructionLineNumbers;  // 20
+				BSScrapArray<std::uint32_t> instructionLineNumbers;  // 20
 			};
 			static_assert(sizeof(FunctionDebugInfo) == 0x40);
 
