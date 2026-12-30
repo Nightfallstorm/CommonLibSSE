@@ -1,7 +1,7 @@
 #pragma once
 #include "RE/B/BSStorage.h"
+#include "RE/B/BSTHashMap.h"
 #include "RE/C/CodeTasklet.h"
-#include "RE/L/LoadStorageWrapper.h"
 #include "RE/O/Object.h"
 #include "RE/S/SaveFileHandleReaderWriter.h"
 
@@ -86,6 +86,10 @@ namespace RE
 
 		struct ReadableTypeInfo : BSIntrusiveRefCounted
 		{
+			// The load makes these in a scrap heap block (the `ScrapHeap*` that frees it, then the object), so the last release frees the block and not just the object
+			[[nodiscard]] static ReadableTypeInfo* Create();
+			static void                            operator delete(void* a_ptr) noexcept;
+
 			BSFixedString               parentName;   // 08
 			BSScrapArray<std::uint32_t> variableMap;  // 10
 		};

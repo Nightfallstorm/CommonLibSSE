@@ -51,6 +51,26 @@ namespace RE
 			return WriteBuffered(reinterpret_cast<const std::byte*>(&a_value), sizeof(T));
 		}
 
+		// Reads through the virtual `Read` (a read is never buffered), then byte-swaps with `swapBytes`. `a_value` is only assigned when the read succeeds
+		template <class T>
+			requires(std::is_arithmetic_v<T> || std::is_enum_v<T>)
+		BSStorageDefs::ErrorCode ReadValue(T& a_value) const
+		{
+			T          value{};
+			const auto result = Read(sizeof(T), reinterpret_cast<std::byte*>(&value));
+			if (result != BSStorageDefs::ErrorCode::kSuccess) {
+				return result;
+			}
+
+			if (swapBytes) {
+				using Bits = std::conditional_t<sizeof(T) == 1, std::uint8_t, std::conditional_t<sizeof(T) == 2, std::uint16_t, std::conditional_t<sizeof(T) == 4, std::uint32_t, std::uint64_t>>>;
+				static_assert(sizeof(T) <= sizeof(std::uint64_t) && sizeof(T) == sizeof(Bits));
+				value = std::bit_cast<T>(std::byteswap(std::bit_cast<Bits>(value)));
+			}
+			a_value = value;
+			return result;
+		}
+
 		BSStorageDefs::ErrorCode WriteString(const char* a_string, bool a_u16Length);
 
 		BSStorageDefs::ErrorCode WriteBuffered(const std::byte* a_data, std::size_t a_size);
