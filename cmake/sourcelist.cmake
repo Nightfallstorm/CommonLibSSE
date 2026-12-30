@@ -2558,6 +2558,7 @@ set(SOURCES
 	src/RE/B/BSShaderProperty.cpp
 	src/RE/B/BSShaderTextureSet.cpp
 	src/RE/B/BSSoundHandle.cpp
+	src/RE/B/BSStorage.cpp
 	src/RE/B/BSStringPool.cpp
 	src/RE/B/BSSystemFileStorage.cpp
 	src/RE/B/BSTArray.cpp

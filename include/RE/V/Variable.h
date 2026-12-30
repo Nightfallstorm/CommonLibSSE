@@ -69,6 +69,9 @@ namespace RE
 			[[nodiscard]] BSTSmartPointer<Array>  GetArray() const;
 			[[nodiscard]] BSTSmartPointer<Object> GetObject() const;
 			[[nodiscard]] std::string_view        GetString() const;
+			// The stored string itself, not a view of its text. A string is identified by this pointer (an empty text can be the interned empty string or no string at all,
+			// and the two are different entries for anything that compares strings by pointer, like the writable string table of a save)
+			[[nodiscard]] const BSFixedString& GetFixedString() const;
 
 			void SetNone();
 			void SetSInt(std::int32_t a_val);

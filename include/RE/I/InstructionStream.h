@@ -78,6 +78,9 @@ namespace RE
 
 				explicit InstructionStream(const BSTArray<InstructionRecord>& a_records, const BSTArray<ByteCode::Argument>& a_arguments);
 
+				// sub_141280330 - an empty stream with room for `a_recordCount` instruction records, to be filled by `UnpackFrom`
+				explicit InstructionStream(std::uint32_t a_recordCount);
+
 				InstructionStream(const InstructionStream&) = delete;
 				InstructionStream& operator=(const InstructionStream&) = delete;
 
@@ -87,6 +90,10 @@ namespace RE
 				~InstructionStream();
 
 				void ForEachInstruction(InstructionFunctor& a_functor) const;
+
+				// sub_1412815d0 - fills this stream (built for the packed stream's instruction count) from a packed one. Jump targets, stored as bit offsets in the packed
+				// stream, become offsets in instructions relative to the jump
+				void UnpackFrom(const ByteCode::PackedInstructionStream& a_packed);
 
 				void Pack(ByteCode::PackedInstructionStream& a_out) const;
 

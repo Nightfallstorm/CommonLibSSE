@@ -6,7 +6,11 @@ namespace RE
 {
 	namespace BSStorageDefs
 	{
-		enum class ErrorCode;
+		enum class ErrorCode
+		{
+			kSuccess = 0,
+			kFailure = 1  // Only `ReserveWriteBuffer` is known to return it (the request is larger than the whole write buffer), other values exist
+		};
 		enum class SeekMode;
 	}
 
@@ -34,6 +38,23 @@ namespace RE
 		virtual BSStorageDefs::ErrorCode Seek(std::size_t a_offset, BSStorageDefs::SeekMode a_seekMode) const = 0;  // 03
 		virtual BSStorageDefs::ErrorCode Read(std::size_t a_numBytes, std::byte* a_bytes) const = 0;                // 04
 		virtual BSStorageDefs::ErrorCode Write(std::size_t a_numBytes, const std::byte* a_bytes) = 0;               // 05
+
+		template <class T>
+			requires(std::is_arithmetic_v<T> || std::is_enum_v<T>)
+		BSStorageDefs::ErrorCode WriteValue(T a_value)
+		{
+			if (swapBytes) {
+				using Bits = std::conditional_t<sizeof(T) == 1, std::uint8_t, std::conditional_t<sizeof(T) == 2, std::uint16_t, std::conditional_t<sizeof(T) == 4, std::uint32_t, std::uint64_t>>>;
+				static_assert(sizeof(T) <= sizeof(std::uint64_t) && sizeof(T) == sizeof(Bits));
+				a_value = std::bit_cast<T>(std::byteswap(std::bit_cast<Bits>(a_value)));
+			}
+			return WriteBuffered(reinterpret_cast<const std::byte*>(&a_value), sizeof(T));
+		}
+
+		BSStorageDefs::ErrorCode WriteString(const char* a_string, bool a_u16Length);
+
+		BSStorageDefs::ErrorCode WriteBuffered(const std::byte* a_data, std::size_t a_size);
+		BSStorageDefs::ErrorCode ReserveWriteBuffer(std::uint64_t a_numBytes);
 
 		// members
 		bool         swapBytes;       // 0C

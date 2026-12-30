@@ -27,6 +27,112 @@ namespace
 			return 0;
 		}
 	}
+
+	// UnlinkedTypes::(anon)::BuildInstructionOffsetMapFunctor - the first pass of the unpacking: the ordinal of the instruction that starts at each bit offset
+	class BuildInstructionOffsetMapFunctor : public RE::BSScript::ByteCode::PackedInstructionStream::InstructionFunctor
+	{
+	public:
+		using OffsetToOrdinalMap = RE::BSTScrapHashMap<std::uint32_t, std::uint32_t>;
+
+		// The operands do not matter here
+		std::int32_t VisitArgument([[maybe_unused]] Argument& a_argument) override { return 0; }
+
+		// An offset already in the map keeps its ordinal
+		std::int32_t VisitInstruction([[maybe_unused]] std::uint32_t a_opcode, std::uint32_t a_bitOffset, [[maybe_unused]] std::uint32_t a_argCount) override
+		{
+			offsetToOrdinal.emplace(a_bitOffset, instructionCount);
+			++instructionCount;
+			return 1;
+		}
+
+		std::uint32_t      instructionCount{ 0 };
+		OffsetToOrdinalMap offsetToOrdinal;
+	};
+
+	// UnlinkedTypes::(anon)::UnpackInstructionsFunctor - the second pass: appends every operand to the stream and writes the instruction records
+	class UnpackInstructionsFunctor final : public RE::BSScript::ByteCode::PackedInstructionStream::InstructionFunctor
+	{
+	public:
+		UnpackInstructionsFunctor(RE::BSScript::UnlinkedTypes::InstructionStream& a_target, BuildInstructionOffsetMapFunctor::OffsetToOrdinalMap& a_offsetToOrdinal) :
+			target(a_target),
+			offsetToOrdinal(a_offsetToOrdinal),
+			fallbackOrdinal(a_target.functionCodeSize) {}
+
+		// The last instruction is written when the walk is over
+		~UnpackInstructionsFunctor() override { Commit(); }
+
+		UnpackInstructionsFunctor(const UnpackInstructionsFunctor&) = delete;
+		UnpackInstructionsFunctor& operator=(const UnpackInstructionsFunctor&) = delete;
+
+		// Appends the operand. The last operand of a jump is converted from an absolute bit offset to the distance in instructions from the jump to its target
+		std::int32_t VisitArgument(Argument& a_argument) override
+		{
+			if (pending) {
+				if (!IsJumpOpcode(currentOpcode) || currentArgIndex != currentArgCount - 1) {
+					AddArgument(a_argument);
+				} else {
+					const auto bitOffset = static_cast<std::uint32_t>(a_argument.GetInt());
+					const auto found = offsetToOrdinal.find(bitOffset);
+					// A target that is not an instruction start is past the end of the function
+					const std::uint32_t ordinal = found != offsetToOrdinal.end() ? found->second : fallbackOrdinal;
+
+					// `instructionCount` already counts the jump itself
+					Argument relative;
+					relative.SetInt(static_cast<std::int32_t>(ordinal - instructionCount + 1));
+					AddArgument(relative);
+				}
+			}
+
+			++currentArgIndex;
+			return 1;
+		}
+
+		// Writes the previous instruction and starts the next one in the next record
+		std::int32_t VisitInstruction(std::uint32_t a_opcode, [[maybe_unused]] std::uint32_t a_bitOffset, std::uint32_t a_argCount) override
+		{
+			Commit();
+
+			recordSlot = target.recordWriteCursor++;
+			pending = true;
+			pendingOpcode = a_opcode;
+			pendingArgCount = 0;
+
+			++instructionCount;
+			currentOpcode = a_opcode;
+			currentArgIndex = 0;
+			currentArgCount = a_argCount;
+			return 1;
+		}
+
+	private:
+		void AddArgument(const Argument& a_argument)
+		{
+			target.AddArgument(a_argument);
+			++pendingArgCount;
+		}
+
+		void Commit()
+		{
+			if (pending) {
+				recordSlot->opcode = pendingOpcode;
+				recordSlot->info = static_cast<std::uint16_t>(pendingArgCount);  // The low 16 bits are the argument count
+				recordSlot->unk08 = 0;
+				pending = false;
+			}
+		}
+
+		RE::BSScript::UnlinkedTypes::InstructionStream&                    target;
+		BuildInstructionOffsetMapFunctor::OffsetToOrdinalMap&              offsetToOrdinal;
+		std::uint32_t                                                      fallbackOrdinal;
+		RE::BSScript::UnlinkedTypes::InstructionStream::InstructionRecord* recordSlot{ nullptr };
+		bool                                                               pending{ false };
+		std::uint32_t                                                      pendingOpcode{ 0 };
+		std::uint32_t                                                      pendingArgCount{ 0 };
+		std::uint32_t                                                      instructionCount{ 0 };
+		std::uint32_t                                                      currentOpcode{ 0 };
+		std::uint32_t                                                      currentArgIndex{ 0 };
+		std::uint32_t                                                      currentArgCount{ 0 };
+	};
 }
 
 namespace RE
@@ -55,6 +161,20 @@ namespace RE
 					AddArgument(argument);
 				}
 			}
+
+			InstructionStream::InstructionStream(std::uint32_t a_recordCount) :
+				threadScrapHeap(MemoryManager::GetSingleton()->GetThreadScrapHeap()),
+				functionCodeSize(a_recordCount),
+				argumentCount(0),
+				localVarBitCount(0),
+				memberVarBitCount(0),
+				recordBuffer(a_recordCount, 8),
+				records(recordBuffer.get()),
+				recordWriteCursor(recordBuffer.get()),
+				instructionListHead(nullptr),
+				tailNode(nullptr),
+				tailNextLink(&instructionListHead)
+			{}
 
 			InstructionStream::InstructionStream(InstructionStream&& a_rhs) noexcept :
 				InstructionStream({}, {})
@@ -126,6 +246,22 @@ namespace RE
 						}
 					}
 				}
+			}
+
+			void InstructionStream::UnpackFrom(const ByteCode::PackedInstructionStream& a_packed)
+			{
+				// Pass 1: where every instruction starts, as a bit offset, and its ordinal
+				BuildInstructionOffsetMapFunctor buildMap;
+				a_packed.ForEachInstruction(buildMap);
+
+				// Pass 2: the operands and the records, with the jump targets turned into relative instruction offsets. The last record is written when the functor goes
+				{
+					UnpackInstructionsFunctor unpack(*this, buildMap.offsetToOrdinal);
+					a_packed.ForEachInstruction(unpack);
+				}
+
+				localVarBitCount = static_cast<std::uint32_t>(a_packed.localVariableBitCount);
+				memberVarBitCount = static_cast<std::uint32_t>(a_packed.memberVariableBitCount);
 			}
 
 			void InstructionStream::Pack(ByteCode::PackedInstructionStream& a_out) const

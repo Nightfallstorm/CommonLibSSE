@@ -304,6 +304,12 @@ namespace RE
 			return value.str;
 		}
 
+		const BSFixedString& Variable::GetFixedString() const
+		{
+			assert(IsString());
+			return value.str;
+		}
+
 		void Variable::SetNone()
 		{
 			ChangeType(TypeInfo::RawType::kNone);
