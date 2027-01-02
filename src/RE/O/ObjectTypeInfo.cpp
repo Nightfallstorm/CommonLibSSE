@@ -413,13 +413,11 @@ namespace RE
 		{
 			const BSFixedString propertyName = a_propertyName != nullptr ? a_propertyName : "";
 			for (auto type = this; type != nullptr; type = type->parentTypeInfo.get()) {
-				const auto* properties = type->GetPropertyIter();
-				for (std::uint32_t i = 0; i < type->GetNumProperties(); ++i) {
-					if (properties[i].name == propertyName) {
-						a_outInfo = properties[i].info;
-						a_outType = BSTSmartPointer(type);
-						return true;
-					}
+				// requireLinked as in the engine: only a kLinkedValid type's autoVarIndex fits its objects' variables
+				if (const auto* property = type->LookupOwnProperty(propertyName, true)) {
+					a_outInfo = property->info;
+					a_outType = BSTSmartPointer(type);
+					return true;
 				}
 			}
 			return false;
